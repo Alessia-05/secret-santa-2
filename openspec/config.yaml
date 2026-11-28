@@ -18,7 +18,7 @@ context: |
 rules:
   tasks:
     - Ogni task e' piccolo e verificabile da un test pytest o da un comando.
-    - Una task per volta, nell'ordine dei layer: domain, services, adapters, api, frontend.
+    - "Una task per volta, nell'ordine dei layer: domain, services, adapters, api, frontend."
   specs:
     - Cita gli ID dei requisiti di doc/ (RB1, RF1, UC2, I3...) negli scenari.
 
