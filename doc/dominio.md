@@ -131,7 +131,9 @@ Eccezioni specifiche, lanciate dal dominio e tradotte in codici HTTP dal layer `
 3. Se non ci sono candidati: `NoRecipientAvailableError`. Altrimenti ne sceglie uno a caso.
 4. Registra l'`Assignment`.
 
-La scelta casuale è un parametro (si passa un generatore di numeri casuali al dominio), così i test sono deterministici.
+**Strategia di scelta (pattern Strategy).** Il passo 3, "scegli un candidato", è una politica sostituibile: nel dominio si definisce un'interfaccia `RecipientChooser` con un solo metodo, che riceve i candidati già validi e ne restituisce uno. Implementazioni: `RandomRecipientChooser` (usata dall'applicazione) e, ad esempio, `FirstRecipientChooser` (deterministica, per i test). `Game` riceve la strategia alla creazione.
+
+Il confine è importante: **le regole restano in `Game`** (precondizioni, regola dell'ultimo, calcolo dei candidati). La strategia sceglie solo *tra candidati già validi*, quindi qualunque implementazione rispetta le invarianti. Il pattern serve perché l'algoritmo di scelta può cambiare in futuro; qui lo si introduce anche a scopo didattico, più che per una necessità immediata.
 
 ### Esempio con 3 partecipanti (A, B, C)
 
@@ -231,6 +233,6 @@ Test di proprietà utile in aula: con molti seed casuali, simulare partite compl
 | Stack | Python 3.12, FastAPI, pytest; React + Vite |
 | Persistenza | Repository in memoria; adapter SQLAlchemy/SQLite sostituibile |
 | Partita | Una sola |
-| Estrazione | Candidato casuale tra quelli che rispettano la regola dell'ultimo (§2) |
+| Estrazione | Candidato scelto da una strategia sostituibile (`RecipientChooser`) tra quelli che rispettano la regola dell'ultimo (§2) |
 | Concorrenza | Lock nel service |
 | Q2, Q3 (requisiti §8) | Ancora aperte: l'impatto sul dominio è descritto in §2 e §3 |

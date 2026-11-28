@@ -37,7 +37,7 @@ flowchart TD
 - **repositories**: solo interfacce (*port*) definite con `Protocol`/ABC.
 - **adapters**: implementazioni concrete delle interfacce. Parte con `InMemory*`; l'adapter SQLAlchemy/SQLite deve poterlo sostituire **cambiando solo la composizione delle dipendenze**, senza toccare services, domain o api.
 - **api**: traduce HTTP ⇄ chiamate ai services. **Non contiene regole di business.** Le dipendenze si iniettano con `Depends` di FastAPI.
-- **Pattern attesi:** Repository + Adapter (persistenza), Dependency Injection (composizione), Service layer (casi d'uso). Ogni altro pattern va motivato.
+- **Pattern attesi:** Repository + Adapter (persistenza), Dependency Injection (composizione), Service layer (casi d'uso), Strategy (scelta del destinatario nell'estrazione). Ogni altro pattern va motivato.
 
 Il disegno architetturale completo è in Excalidraw (`doc/diagrams/*.excalidraw`, con export `.svg` committato accanto). Mermaid si usa **solo** per piccoli diagrammi esplicativi inline nei documenti markdown (stati, sequenze brevi).
 
