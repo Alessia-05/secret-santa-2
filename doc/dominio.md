@@ -131,7 +131,7 @@ Eccezioni specifiche, lanciate dal dominio e tradotte in codici HTTP dal layer `
 3. Se non ci sono candidati: `NoRecipientAvailableError`. Altrimenti ne sceglie uno a caso.
 4. Registra l'`Assignment`.
 
-**Strategia di scelta (pattern Strategy).** Il passo 3, "scegli un candidato", è una politica sostituibile: nel dominio si definisce un'interfaccia `RecipientChooser` con un solo metodo, che riceve i candidati già validi e ne restituisce uno. Implementazioni: `RandomRecipientChooser` (usata dall'applicazione) e, ad esempio, `FirstRecipientChooser` (deterministica, per i test). `Game` riceve la strategia alla creazione.
+**Strategia di scelta (pattern Strategy).** Il passo 3, "scegli un candidato", è una politica sostituibile: nel dominio si definisce un'interfaccia `RecipientChooser` con un solo metodo, che riceve i candidati già validi e ne restituisce uno. Per ora esiste una sola implementazione, `RandomRecipientChooser` (accetta un generatore di numeri casuali con seme fisso, per rendere ripetibili i test); altre si potranno aggiungere in futuro senza modificare `Game`. `Game` riceve la strategia alla creazione.
 
 Il confine è importante: **le regole restano in `Game`** (precondizioni, regola dell'ultimo, calcolo dei candidati). La strategia sceglie solo *tra candidati già validi*, quindi qualunque implementazione rispetta le invarianti. Il pattern serve perché l'algoritmo di scelta può cambiare in futuro; qui lo si introduce anche a scopo didattico, più che per una necessità immediata.
 
