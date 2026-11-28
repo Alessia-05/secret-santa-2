@@ -75,7 +75,8 @@ docker-compose.yml    ambiente di sviluppo
 
 ## 7. Flusso di lavoro con OpenSpec e agenti AI
 
-- Ogni funzionalità parte da una change OpenSpec (proposal → spec → tasks → apply → verify → archive).
+- **Prima delle spec, la documentazione.** Prima di generare qualsiasi spec OpenSpec bisogna descrivere in `doc/` gli use case (requisiti, attori, regole di business) e le scelte architetturali (dominio, stack, struttura). Serve a scopo didattico e dà all'agente il contesto necessario per scrivere spec corrette: l'agente legge `doc/` e non deve inventare ciò che non è scritto.
+- Ogni funzionalità parte poi da una change OpenSpec (proposal → spec → tasks → apply → verify → archive).
 - Le spec sono scritte in italiano; il codice che ne deriva è in inglese (§1).
 - Il codice generato dall'agente va **letto e compreso** prima del commit: nessun commit di codice che non si sappia spiegare.
 - Un commit per passo logico, messaggio in italiano in stile *conventional commits* (`feat:`, `fix:`, `docs:`, `test:`, `chore:`).
