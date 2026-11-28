@@ -37,6 +37,58 @@ classDiagram
 - `Assignment`: l'associazione prodotta da un'estrazione ("`giver` fa il regalo a `receiver`").
 - L'admin **non** è nel dominio: è un concetto di accesso (layer `api`), non un partecipante (RB7).
 
+### Alternative di modellazione: dove si registra l'estrazione
+
+Il risultato di un'estrazione ("`giver` fa il regalo a `receiver`") si può rappresentare in due modi. Gli studenti sono invitati a confrontarli **prima** di vedere la scelta di riferimento. Il resto di questo documento (§2–§5) e il vocabolario sono scritti per la **versione A**; se in aula si sceglie la B, vanno riviste le sezioni 1–3 e i test.
+
+**Versione A – `Assignment` come entità autonoma** (quella descritta sopra)
+
+```mermaid
+classDiagram
+    class Game
+    class Participant {
+        +str id
+        +str name
+        +str code
+    }
+    class Assignment {
+        +str giver_id
+        +str receiver_id
+    }
+    Game "1" *-- "0..*" Participant
+    Game "1" *-- "0..*" Assignment
+```
+
+**Versione B – l'estrazione registrata nel `Participant`**
+
+```mermaid
+classDiagram
+    class Game
+    class Participant {
+        +str id
+        +str name
+        +str code
+        +str receiver_id (nullable)
+    }
+    Game "1" *-- "0..*" Participant
+```
+
+Qui `receiver_id` è vuoto finché il partecipante non ha estratto.
+
+| Criterio | A: `Assignment` autonomo | B: `receiver_id` in `Participant` |
+|---|---|---|
+| Quantità di codice | Una classe in più, con la sua gestione | Più conciso |
+| Coesione di `Participant` | Solo identità (`id`, `name`, `code`) | Mescola identità e stato dell'estrazione |
+| I3 (un solo destinatario per estrattore) | Va controllata dal codice (nessun `Assignment` con quel `giver`) | Garantita dalla struttura: un campo contiene un solo valore |
+| I2 (un destinatario estratto una volta sola) | Va controllata dal codice | Va controllata dal codice (nessun altro `Participant` con quel `receiver_id`) |
+| "Chi ha estratto `x`?" (serve in RF1) | Ricerca tra gli `Assignment` per `receiver_id` | Ricerca tra i partecipanti per `receiver_id`: stessa complessità, ma l'informazione è meno visibile nel modello |
+| Annullare un'estrazione | Si elimina un `Assignment` | Si azzera un campo di un `Participant` |
+| Leggibilità del dominio | L'estrazione è un concetto con un nome e un posto proprio | L'estrazione è un attributo: il concetto non compare nel vocabolario |
+| Persistenza SQL | Tabella `assignments` con `UNIQUE` su `giver_id` e su `receiver_id` | Colonna `receiver_id` autoriferita con `UNIQUE` |
+| Impatto di future evoluzioni sull'estrazione (es. aggiungere data o stato) | Si aggiunge un campo ad `Assignment` | Si aggiunge un campo a `Participant`, che cresce con concetti diversi |
+
+**Domande per la discussione:** quali invarianti vogliamo che la struttura dati renda impossibili da violare, e quali preferiamo verificare nel codice? Quanto conta avere un nome per il concetto "estrazione"? Il risparmio di una classe giustifica la perdita di coesione?
+
 ### Vocabolario (nomi inglesi usati nel codice)
 
 | Italiano | Codice |
@@ -67,51 +119,41 @@ Eccezioni specifiche, lanciate dal dominio e tradotte in codici HTTP dal layer `
 
 ## 2. L'estrazione
 
-È il cuore del progetto. L'approccio "ovvio" è sbagliato: estrarre a caso tra gli altri e riprovare.
+È il cuore del progetto. L'approccio "ovvio" (estrarre a caso tra gli altri e riprovare) non basta.
 
-**Perché non basta il caso.** Con i partecipanti A, B, C: se A→B e B→A, resta C, che può estrarre solo se stesso (RB1) e nessun altro è libero. Il gioco è in un vicolo cieco, violando RB4. Estrarre "a caso e riprovare" non risolve nulla: bisogna **non** arrivare a quello stato.
+**Il problema.** Con A, B, C: se A→B e B→A, resta C, che può estrarre solo sé stesso (RB1) perché nessun altro è libero. Il gioco è in un vicolo cieco (viola RB4). Non si risolve riprovando: bisogna **non arrivarci**.
 
-**Definizioni.** In un dato momento:
-- `G` = partecipanti che devono ancora estrarre (non hanno un `Assignment` come `giver`);
-- `F` = partecipanti ancora liberi come destinatari (non sono `receiver` di nessuno).
+**La regola dell'ultimo.** Un'estrazione è ammessa solo se, dopo, **non resta un solo partecipante che deve ancora estrarre ed è anche l'unico che può ancora essere estratto**: dovrebbe estrarre sé stesso. Se non si verifica questa situazione, il gioco può sempre essere completato.
 
-`|G| = |F|` sempre. Uno stato è **completabile** se tutti i partecipanti in `G` possono ricevere un destinatario distinto da `F` senza estrarre sé stessi.
-
-**Risultato chiave.** Uno stato è non completabile **se e solo se** `G = F = {x}`, cioè resta un solo partecipante, che deve ancora estrarre e può estrarre solo sé stesso. In tutti gli altri casi (anche `G` vuoto) è completabile.
-
-*Perché:* con almeno due partecipanti in `G`, ognuno ha un destinatario ammesso diverso da sé; i divieti (`x → x`) toccano al massimo un elemento per ciascuno, quindi non possono esaurire `F`. Con `|G| = 1` il solo divieto possibile è `x → x` con `F = {x}`.
-
-**Algoritmo di estrazione** per `giver`:
-1. Verifica le precondizioni (estrazioni aperte, `giver` presente, non ha già estratto).
-2. Candidati = ogni `c` in `F` tale che `c != giver` **e** lo stato dopo `giver → c` resta completabile (non è `G = F = {x}`).
-3. Scegli un candidato a caso. Se non ce ne sono: `NoRecipientAvailableError`.
+**Algoritmo** per un partecipante `giver`:
+1. Verifica le precondizioni: estrazioni aperte, `giver` presente nel gioco, `giver` non ha già estratto.
+2. Candidati: i partecipanti non ancora estratti da nessuno, diversi da `giver`, che rispettano la regola dell'ultimo.
+3. Se non ci sono candidati: `NoRecipientAvailableError`. Altrimenti ne sceglie uno a caso.
 4. Registra l'`Assignment`.
 
 La scelta casuale è un parametro (si passa un generatore di numeri casuali al dominio), così i test sono deterministici.
 
-*Nota:* i candidati sono uniformi a ogni passo, ma la distribuzione complessiva delle assegnazioni non è uniforme tra tutte quelle possibili. È accettabile per un gioco, ma non va presentata come proprietà garantita.
-
 ### Esempio con 3 partecipanti (A, B, C)
 
-| Passo | Estrae | Candidati validi | Motivo |
+| Passo | Estrae | Candidati | Motivo |
 |---|---|---|---|
-| 1 | A | B, C | entrambi lasciano uno stato completabile |
-| 2 | B (dopo A→B) | solo C | se B→A resterebbe C con `G=F={C}`: **A è scartato** |
-| 3 | C (dopo A→B, B→C) | A | l'unico libero e diverso da C |
+| 1 | A | B, C | entrambi vanno bene |
+| 2 | B (dopo A→B) | solo C | con B→A resterebbe C, che può estrarre solo sé stesso: A è scartato |
+| 3 | C (dopo A→B, B→C) | A | è l'unico libero |
 
 ### Casi limite documentati
 
 - Un solo partecipante con estrazioni aperte: `NoRecipientAvailableError`.
-- Un nuovo iscritto a estrazioni aperte può produrre `G = F = {x}` (es. A→B, B→A, poi si iscrive C): C non può estrarre finché non si iscrive qualcuno. Rimane il punto aperto Q3 dei requisiti: possibili soluzioni (bloccare le iscrizioni a gioco iniziato, o accettare l'attesa) da decidere in aula.
+- Se si iscrive un nuovo partecipante a estrazioni aperte può crearsi proprio la situazione dell'ultimo (es. A→B, B→A, poi si iscrive C): C non può estrarre finché non si iscrive qualcun altro. È il punto aperto Q3 dei requisiti: bloccare le iscrizioni a gioco iniziato, o accettare l'attesa?
 
 ## 3. Rimozione di un partecipante (RF1)
 
 `Game.remove(x)`:
-1. Calcola lo stato risultante: toglie `x`; elimina gli `Assignment` con `x` come `giver` o come `receiver` (il `giver` di quest'ultimo torna in `G`; il `receiver` del primo torna in `F`).
-2. Se `is_started()`, verifica che lo stato risultante sia completabile (regola del §2); altrimenti lancia `RemovalBlockedError` **senza modificare nulla**.
+1. Calcola lo stato risultante: toglie `x`; elimina gli `Assignment` con `x` come `giver` o come `receiver` (chi aveva estratto `x` deve estrarre di nuovo; chi era stato estratto da `x` torna disponibile).
+2. Se `is_started()`, verifica che dopo la rimozione il gioco possa essere completato, cioè che non si verifichi la situazione dell'ultimo (§2); altrimenti lancia `RemovalBlockedError` **senza modificare nulla**.
 3. Applica la modifica.
 
-Poiché si calcola prima e si applica dopo, l'operazione è atomica. Il caso "resta un solo partecipante" di RF1 è il caso `G = F = {x}`; se non resta nessuno il gioco è semplicemente vuoto e la rimozione è consentita.
+Poiché si calcola prima e si applica dopo, l'operazione è atomica. Il caso "resta un solo partecipante" di RF1 è proprio la situazione dell'ultimo; se non resta nessuno il gioco è semplicemente vuoto e la rimozione è consentita.
 
 ## 4. Architettura tecnica
 
@@ -127,7 +169,7 @@ Il layering è descritto in `guidelines.md` §3. Il disegno d'insieme è in `doc
 | `services` | `GameService`: un metodo per caso d'uso (iscrizione, estrazione, rimozione, aperture/chiusure, consultazione) | Carica `Game`, chiama il dominio, salva |
 | `api` | Router FastAPI, schemi Pydantic, dipendenze (`Depends`) per autenticazione e service | Nessuna regola di business |
 
-C'è **un solo `Game`** (una sola partita): il repository ne gestisce uno. Questo evita un modello di "partite multiple" non richiesto.
+C'è **un solo `Game`** (una sola partita): il repository ne gestisce uno.
 
 ### Concorrenza
 
@@ -181,6 +223,6 @@ Test di proprietà utile in aula: con molti seed casuali, simulare partite compl
 | Stack | Python 3.12, FastAPI, pytest; React + Vite |
 | Persistenza | Repository in memoria; adapter SQLAlchemy/SQLite sostituibile |
 | Partita | Una sola |
-| Estrazione | Candidato casuale tra quelli che lasciano uno stato completabile (§2) |
+| Estrazione | Candidato casuale tra quelli che rispettano la regola dell'ultimo (§2) |
 | Concorrenza | Lock nel service |
 | Q2, Q3 (requisiti §8) | Ancora aperte: l'impatto sul dominio è descritto in §2 e §3 |
