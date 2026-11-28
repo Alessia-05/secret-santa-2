@@ -1,0 +1,45 @@
+schema: spec-driven
+
+context: |
+  Progetto didattico Secret Santa (backend Python/FastAPI, frontend React).
+  Prima di scrivere qualsiasi artefatto leggi la documentazione in doc/:
+  doc/requisiti.md (casi d'uso, regole di business, RF1), doc/dominio.md
+  (modello, invarianti, estrazione, API) e doc/guidelines.md (lingua, layering,
+  stile del codice). Non inventare requisiti che non sono scritti li': se manca
+  un'informazione, segnalalo come domanda aperta.
+
+  Lingua: gli artefatti OpenSpec sono in italiano; le intestazioni strutturali
+  di OpenSpec e le parole chiave SHALL/MUST restano in inglese. Tutto il codice
+  in src/ (nomi, commenti, errori, test) e' in inglese.
+
+  Stile: codice semplice e asciutto, solo logica base, edge case solo se
+  documentati. Nessuna regola di business fuori dal layer domain.
+
+rules:
+  tasks:
+    - Ogni task e' piccolo e verificabile da un test pytest o da un comando.
+    - Una task per volta, nell'ordine dei layer: domain, services, adapters, api, frontend.
+  specs:
+    - Cita gli ID dei requisiti di doc/ (RB1, RF1, UC2, I3...) negli scenari.
+
+# Per-artifact rules (optional)
+# Add custom rules for specific artifacts.
+# Example:
+#   rules:
+#     proposal:
+#       - Keep proposals under 500 words
+#       - Always state what is out of scope
+#     tasks:
+#       - Break tasks into chunks of max 2 hours
+
+# Per-operation guidance (optional)
+# Add advisory guidance for how apply and archive work should be conducted.
+# This is separate from artifact rules above.
+# Example:
+#   operations:
+#     apply:
+#       guidance:
+#         - Keep test summaries concise
+#     archive:
+#       guidance:
+#         - Summarize the archive outcome before finishing
