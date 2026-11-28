@@ -1,0 +1,2 @@
+# Line endings: text files are always LF (in the repository and in the working copy)
+* text=auto eol=lf
