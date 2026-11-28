@@ -61,7 +61,7 @@ Quando l'admin rimuove un partecipante X (UC6), il sistema deve:
 3. **Operare in modo atomico:** o si applicano tutti i passi, o non cambia nulla.
 4. **Verificare prima di applicare** che lo stato risultante sia *completabile*, cioè che esista almeno un modo di assegnare un destinatario a tutti i partecipanti che devono ancora estrarre, senza violare RB1–RB3. Altrimenti **blocca la rimozione** con un messaggio esplicito del motivo e lascia il sistema invariato. Esempi di blocco:
    - dopo la rimozione resta un solo partecipante che deve ancora estrarre e l'unico destinatario libero è lui stesso;
-   - dopo la rimozione restano meno di due partecipanti attivi.
+   - dopo la rimozione resta un solo partecipante attivo (nessuno a cui regalare).
 5. Applicare la verifica del punto 4 solo se il gioco è già iniziato (esiste almeno una estrazione, oppure le estrazioni sono aperte). Prima di allora la rimozione è sempre consentita.
 
 Il codice personale e il cookie del partecipante rimosso cessano di essere validi.
@@ -96,7 +96,7 @@ I partecipanti non hanno una password. Per essere riconosciuti si usano due mecc
 
 **Codice personale.** All'iscrizione il sistema genera un codice univoco e lo mostra una sola volta, con un pulsante **"Copia negli appunti"**. Il partecipante deve conservarlo: è la "chiave" per rientrare nel gioco da un altro browser o dispositivo (UC8).
 
-**Cookie di sessione.** Contestualmente il sistema "stacca" un cookie nel browser del partecipante. Che cos'è, in breve:
+**Cookie di sessione.** Contestualmente il sistema invia un cookie nel browser del partecipante. Che cos'è, in breve:
 
 - Un *cookie* è un piccolo dato che il **server** chiede al **browser** di memorizzare (header `Set-Cookie` nella risposta).
 - Da quel momento il browser lo **rimanda automaticamente** al server a ogni richiesta successiva allo stesso sito, senza che l'utente faccia nulla.
@@ -116,7 +116,7 @@ sequenceDiagram
     Note over B,S: Da un altro browser il cookie manca: serve il codice (UC8)
 ```
 
-Limiti, da far notare agli studenti: chi usa lo stesso browser (o ne copia il cookie) viene riconosciuto come quel partecipante, e il cookie non protegge da chi ha accesso fisico al dispositivo. È accettabile per un gioco in aula, **non** per un sistema reale. Il cookie non deve essere leggibile da JavaScript (attributo `HttpOnly`): il dettaglio tecnico è rimandato all'analisi tecnica.
+> Limiti: chi usa lo stesso browser (o ne copia il cookie) viene riconosciuto come quel partecipante, e il cookie non protegge da chi ha accesso fisico al dispositivo. È accettabile per un gioco in aula, **non** per un sistema reale. Il cookie non deve essere leggibile da JavaScript (attributo `HttpOnly`): il dettaglio tecnico è rimandato all'analisi tecnica.
 
 ## 7. Requisiti non funzionali
 
