@@ -61,7 +61,7 @@ docker-compose.yml    ambiente di sviluppo
 
 ## 5. Stack e ambiente
 
-- **Backend:** Python 3.12, FastAPI, pytest. Persistenza iniziale in memoria; SQLAlchemy 2.x (SQLite) come adapter sostituibile.
+- **Backend:** Python 3.12, FastAPI, pytest. Gestione di dipendenze e ambiente con **uv** (`pyproject.toml` + `uv.lock`), non con pip. Persistenza iniziale in memoria; SQLAlchemy 2.x (SQLite) come adapter sostituibile.
 - **Frontend:** React (Vite), minimale.
 - **Ambiente di sviluppo: Docker.** Gli studenti devono essere operativi con un solo comando (`docker compose up`), senza installare Python o Node in locale. Test eseguibili con `docker compose run --rm backend pytest`.
 - **Admin:** utente hardcoded, credenziali da variabili d'ambiente con default documentato per lo sviluppo.

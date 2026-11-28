@@ -157,7 +157,9 @@ Poiché si calcola prima e si applica dopo, l'operazione è atomica. Il caso "re
 
 ## 4. Architettura tecnica
 
-Il layering è descritto in `guidelines.md` §3. Il disegno d'insieme è in `doc/diagrams/architettura.excalidraw` (da realizzare, con export `.svg` accanto).
+Il layering è descritto in `guidelines.md` §3. Il disegno d'insieme è in `doc/diagrams/architettura.excalidraw` (modificabile su [excalidraw.com](https://excalidraw.com)), con l'export `architettura.svg` accanto.
+
+![Architettura a strati](diagrams/architettura.svg)
 
 ### Componenti
 
@@ -170,6 +172,12 @@ Il layering è descritto in `guidelines.md` §3. Il disegno d'insieme è in `doc
 | `api` | Router FastAPI, schemi Pydantic, dipendenze (`Depends`) per autenticazione e service | Nessuna regola di business |
 
 C'è **un solo `Game`** (una sola partita): il repository ne gestisce uno.
+
+### Ambiente di sviluppo
+
+L'ambiente è descritto in `guidelines.md` §5 e avviato con `docker compose up`. Sorgente: `doc/diagrams/ambiente-docker.excalidraw`.
+
+![Ambiente di sviluppo Docker](diagrams/ambiente-docker.svg)
 
 ### Concorrenza
 
