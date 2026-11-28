@@ -1,2 +1,6 @@
 node_modules
 notes
+__pycache__
+.pytest_cache
+.venv
+dist

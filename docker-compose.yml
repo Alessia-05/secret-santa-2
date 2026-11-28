@@ -1,0 +1,25 @@
+# Development environment: `docker compose up`
+#   frontend: http://localhost:5173
+#   backend:  http://localhost:8000 (API docs at /docs)
+services:
+  backend:
+    build: ./src/backend
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./src/backend:/code
+    environment:
+      # Development credentials for the hardcoded admin user
+      ADMIN_USERNAME: admin
+      ADMIN_PASSWORD: admin
+
+  frontend:
+    build: ./src/frontend
+    ports:
+      - "5173:5173"
+    volumes:
+      - ./src/frontend:/app
+      # Keeps the container's node_modules instead of the host folder
+      - /app/node_modules
+    depends_on:
+      - backend
