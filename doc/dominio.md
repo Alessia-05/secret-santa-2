@@ -122,6 +122,10 @@ Eccezioni specifiche, lanciate dal dominio e tradotte in codici HTTP dal layer `
 
 **Il problema.** Con A, B, C: se A→B e B→A, resta C, che può estrarre solo sé stesso (RB1) perché nessun altro è libero. Il gioco è in un vicolo cieco (viola RB4). Non si risolve riprovando: bisogna **non arrivarci**.
 
+**La regola generale.** Un'estrazione è ammessa solo se, dopo di essa, **il gioco si può ancora completare**; tra le estrazioni ammesse si preferiscono quelle dopo cui si può completare **senza nuovi scambi reciproci** (RB8). In pratica la regola conta solo verso la fine: finché restano più di 3 destinatari liberi, ogni candidato la rispetta. La regola dell'ultimo e i casi di scambio obbligato descritti sotto sono la stessa regola scritta caso per caso, ed è questa la forma da implementare: l'equivalenza è stata verificata in modo esaustivo su tutti gli stati possibili fino a 6 partecipanti (anche dopo rimozioni), e con tutti gli iscritti presenti dall'inizio non si arriva mai a un vicolo cieco né a uno scambio, per 3–7 partecipanti.
+
+**Lettura come grafo** (proposta in aula da Giovanni). Le estrazioni formano cicli chiusi e catene aperte; a gioco finito restano solo cicli, ciascuno con almeno 3 persone (salvo scambi inevitabili). La regola generale diventa: un'estrazione non deve lasciare **1** persona fuori dai cicli chiusi (vicolo cieco) e, se possibile, non deve chiudere un ciclo da 2 né lasciarne fuori **2** (scambio obbligato). Dettagli in `algoritmo-estrazione.md` §4.7.
+
 **La regola dell'ultimo.** Un'estrazione è ammessa solo se, dopo, **non resta un solo partecipante che deve ancora estrarre ed è anche l'unico che può ancora essere estratto**: dovrebbe estrarre sé stesso. Se non si verifica questa situazione, il gioco può sempre essere completato.
 
 **Evitare lo scambio reciproco (RB8).** Se A ha estratto B, B non dovrebbe estrarre A. Escludere solo quel candidato non basta: bisogna anche non creare situazioni in cui lo scambio diventa **obbligato**. Sono due:
@@ -130,7 +134,7 @@ Eccezioni specifiche, lanciate dal dominio e tradotte in codici HTTP dal layer `
 
 Se non si verifica nessuna delle due, il gioco può sempre essere completato senza scambi. Quindi, con tutti gli iscritti presenti dall'inizio e almeno 3 partecipanti, non si avranno mai scambi reciproci. Uno scambio può restare inevitabile solo con 2 partecipanti, oppure dopo una rimozione o un'iscrizione tardiva: in quei casi RB4 prevale e lo scambio è ammesso.
 
-**Algoritmo** per un partecipante `giver`:
+**Algoritmo** per un partecipante `giver` (diagramma, formulazione matematica ed esempi svolti in `algoritmo-estrazione.md`):
 1. Verifica le precondizioni: estrazioni aperte, `giver` presente nel gioco, `giver` non ha già estratto.
 2. Candidati: i partecipanti non ancora estratti da nessuno, diversi da `giver`, che rispettano la regola dell'ultimo.
 3. Tra i candidati, se ce n'è almeno uno, tieni solo quelli **senza scambio**: che non hanno già estratto `giver` e che non lasciano uno scambio obbligato. Se non ce ne sono, restano tutti i candidati del passo 2.
@@ -242,7 +246,7 @@ React minimale, tre schermate: iscrizione (con codice e pulsante "Copia negli ap
 | Service | Casi d'uso con repository in memoria; atomicità sotto concorrenza | `pytest`, thread |
 | API | Codici di risposta, cookie, autorizzazioni | `pytest` + `TestClient` di FastAPI |
 
-Test di proprietà utile in aula: con molti seed casuali, simulare partite complete e verificare che il gioco arrivi sempre in fondo con le invarianti rispettate.
+Test di proprietà utile in aula: con molti seed casuali, simulare partite complete e verificare che il gioco arrivi sempre in fondo con le invarianti rispettate e che il risultato sia fatto solo di cicli con almeno 3 persone (lettura come grafo, §2).
 
 ## 6. Decisioni e punti aperti
 
@@ -251,7 +255,7 @@ Test di proprietà utile in aula: con molti seed casuali, simulare partite compl
 | Stack | Python 3.12, FastAPI, pytest; React + Vite |
 | Persistenza | Repository in memoria; adapter SQLAlchemy/SQLite sostituibile |
 | Partita | Una sola |
-| Estrazione | Candidato scelto da una strategia sostituibile (`RecipientChooser`) tra quelli che rispettano la regola dell'ultimo (§2) |
+| Estrazione | Candidato scelto da una strategia sostituibile (`RecipientChooser`) tra quelli che lasciano il gioco completabile, preferibilmente senza scambi (regola generale, §2) |
 | Concorrenza | Lock nel service |
 | Q2, Q3 (requisiti §8) | Ancora aperte: l'impatto sul dominio è descritto in §2 e §3 |
 | Q5 (requisiti §8) | Rimozione sempre consentita, con avviso: `removal_risks` separato da `remove` (§3) |
