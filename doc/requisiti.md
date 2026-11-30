@@ -36,7 +36,7 @@ flowchart LR
 | UC3 | Consultare il proprio destinatario | Il partecipante ha già estratto | Mostra il destinatario assegnato |
 | UC4 | Aprire/chiudere le iscrizioni | Admin autenticato | Cambia `registration_open` |
 | UC5 | Aprire/chiudere le estrazioni | Admin autenticato | Cambia `draw_open` |
-| UC6 | Rimuovere un partecipante | Admin autenticato | Il partecipante esce dal gioco; le estrazioni che lo coinvolgono sono annullate (vedi RF1, §4) |
+| UC6 | Rimuovere un partecipante | Admin autenticato | Il partecipante esce dal gioco; le estrazioni che lo coinvolgono sono annullate. Se la rimozione compromette il gioco, l'admin vede prima i rischi e decide se confermare (vedi RF1, §4) |
 | UC7 | Vedere partecipanti ed estrazioni | Admin autenticato | Elenco dei partecipanti e di tutte le estrazioni (chi ha estratto chi) |
 | UC8 | Accedere con il codice personale | Il partecipante è registrato e non ha il cookie di sessione (altro browser, cookie cancellato) | Il partecipante è riconosciuto e riceve un nuovo cookie |
 
@@ -45,10 +45,11 @@ flowchart LR
 - **RB1 – Nessun auto-regalo:** un partecipante non può estrarre se stesso.
 - **RB2 – Un solo regalo per destinatario:** ogni partecipante può essere estratto da al più un altro partecipante.
 - **RB3 – Una sola estrazione per partecipante:** chi ha già estratto non può estrarre di nuovo.
-- **RB4 – Completezza:** al termine del gioco ogni partecipante attivo ha un destinatario e ogni partecipante attivo è destinatario di qualcuno. L'estrazione non deve mai condurre a una situazione senza via d'uscita (es. l'ultimo partecipante che può estrarre solo se stesso).
+- **RB4 – Completezza:** al termine del gioco ogni partecipante attivo ha un destinatario e ogni partecipante attivo è destinatario di qualcuno. L'estrazione non deve mai condurre a una situazione senza via d'uscita (es. l'ultimo partecipante che può estrarre solo se stesso). Una rimozione dell'admin invece può crearla: è consentita, ma con un avviso (RF1).
 - **RB5 – Esclusi:** un partecipante rimosso dall'admin non può estrarre e non può essere estratto.
 - **RB6 – Stati indipendenti:** iscrizioni ed estrazioni sono due interruttori indipendenti. In particolare, le estrazioni possono essere aperte mentre le iscrizioni sono ancora aperte.
 - **RB7 – Admin predefinito:** esiste un solo admin, con credenziali configurate nel sistema; non è un partecipante e non può essere iscritto o estratto.
+- **RB8 – Niente scambio reciproco, se evitabile:** se A ha estratto B, B non deve estrarre A, perché così entrambi scoprirebbero il proprio Secret Santa. Lo scambio è ammesso solo quando è l'unico modo di completare il gioco (es. due soli partecipanti). RB4 prevale su RB8.
 
 ### Requisito funzionale RF1 – Esclusione di un partecipante già coinvolto in estrazioni
 
@@ -57,12 +58,12 @@ Quando l'admin rimuove un partecipante X (UC6), il sistema deve:
 1. **Annullare le associazioni** in cui X è coinvolto:
    - l'estrazione fatta da X (X → a): `a` torna disponibile per essere estratto;
    - l'estrazione in cui X è stato estratto da un altro partecipante `b` (b → X): `b` risulta di nuovo **senza destinatario**.
-2. **Consentire a `b` di estrarre di nuovo**, rispettando RB1–RB4 (con le estrazioni aperte). Il vecchio destinatario di `b` non è più valido: `b` deve vederlo chiaramente.
+2. **Consentire a `b` di estrarre di nuovo**, rispettando RB1–RB4 e RB8 (con le estrazioni aperte). Il vecchio destinatario di `b` non è più valido: `b` deve vederlo chiaramente.
 3. **Operare in modo atomico:** o si applicano tutti i passi, o non cambia nulla.
-4. **Verificare prima di applicare** che lo stato risultante sia *completabile*, cioè che esista almeno un modo di assegnare un destinatario a tutti i partecipanti che devono ancora estrarre, senza violare RB1–RB3. Altrimenti **blocca la rimozione** con un messaggio esplicito del motivo e lascia il sistema invariato. Esempi di blocco:
-   - dopo la rimozione resta un solo partecipante che deve ancora estrarre e l'unico destinatario libero è lui stesso;
-   - dopo la rimozione resta un solo partecipante attivo (nessuno a cui regalare).
-5. Applicare la verifica del punto 4 solo se il gioco è già iniziato (esiste almeno una estrazione, oppure le estrazioni sono aperte). Prima di allora la rimozione è sempre consentita.
+4. **Avvisare l'admin dei rischi, senza impedire la rimozione.** Prima di confermare, l'admin vede quali conseguenze avrebbe la rimozione; la rimozione è **sempre consentita**. I rischi sono:
+   - **destinatario già estratto:** X era già stato estratto da `b`, che dovrà estrarre di nuovo (e forse ha già comprato il regalo);
+   - **sotto la soglia minima:** dopo la rimozione restano meno di **3** partecipanti, il minimo per giocare evitando lo scambio reciproco (RB8);
+   - **gioco non completabile:** dopo la rimozione resta un solo partecipante che deve ancora estrarre e l'unico destinatario libero è lui stesso. Quel partecipante non può estrarre finché non si iscrive qualcun altro.
 
 Il codice personale e il cookie del partecipante rimosso cessano di essere validi.
 
@@ -133,11 +134,12 @@ sequenceDiagram
 |---|---|---|
 | Q1 | Come si identifica un partecipante? | Codice personale + cookie di sessione (§6) |
 | Q4 | L'admin può vedere chi ha estratto chi? | **Sì**, utile per la valutazione in aula (UC7) |
+| Q5 | Si può rimuovere un partecipante a iscrizioni/estrazioni chiuse, o quando compromette il gioco? | **Sempre**, in qualsiasi stato; se la rimozione compromette il gioco l'admin è avvisato prima di confermare (RF1 punto 4) |
+| Q6 | Due partecipanti possono estrarsi a vicenda (A→B e B→A)? | **No, per quanto possibile**: lo scambio rivela il Secret Santa a entrambi (RB8) |
 
 ### Questioni aperte
 
 | ID | Domanda | Note |
 |---|---|---|
-| Q2 | RF1 definisce cosa fare quando si esclude un partecipante già coinvolto. Il grafo delle estrazioni resta sempre valido? Quali altri blocchi servono? | Caso limite più importante del progetto: da esplorare in aula con esempi (es. 3 partecipanti) |
+| Q2 | RF1 definisce cosa fare quando si esclude un partecipante già coinvolto. Il grafo delle estrazioni resta sempre valido? | La rimozione non è mai bloccata (Q5): resta da decidere come uscire da un gioco non più completabile (vedi `proposta-lista-attesa.md`) |
 | Q3 | Un nuovo iscritto durante le estrazioni aperte: come garantire RB4? | Da discutere insieme a Q2 |
-| Q5 | Si può rimuovere un partecipante a iscrizioni/estrazioni chiuse? | Proposta: sì, con la verifica di RF1 se il gioco è iniziato |

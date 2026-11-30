@@ -60,6 +60,25 @@ L'estrazione SHALL essere ammessa solo se, dopo di essa, non resta un solo parte
 - **GIVEN** le estrazioni sono aperte e sono iscritti N partecipanti, con N pari a 2, 3 o 5
 - **WHEN** ciascun partecipante estrae una volta, in qualsiasi ordine e con qualsiasi scelta tra i candidati ammessi
 - **THEN** ogni partecipante ha un destinatario, nessuno ha sé stesso e nessun partecipante è destinatario di due estrazioni (RB1–RB4, I1–I3)
+- **AND** con N pari a 3 o 5 nessuna coppia di partecipanti si è estratta a vicenda (RB8)
+
+### Requirement: Niente scambio reciproco, se evitabile
+L'estrazione SHALL preferire i candidati che non hanno già estratto chi estrae e che non lasciano uno scambio reciproco obbligato, cioè: due soli partecipanti che devono ancora estrarre e sono anche gli unici estraibili, oppure un solo partecipante che deve ancora estrarre il cui unico destinatario possibile lo ha già estratto. Solo se nessun candidato rispetta questa condizione SHALL essere ammesso lo scambio reciproco, perché RB4 prevale (RB8).
+
+#### Scenario: Scarto dello scambio diretto
+- **GIVEN** le estrazioni sono aperte, "Anna", "Luca", "Marta" e "Paolo" sono iscritti e "Anna" ha estratto "Luca"
+- **WHEN** "Luca" estrae
+- **THEN** il suo destinatario non è "Anna" (RB8)
+
+#### Scenario: Scarto del giro che lascia uno scambio obbligato
+- **GIVEN** le estrazioni sono aperte, "Anna", "Luca", "Marta", "Paolo" e "Sara" sono iscritti, "Anna" ha estratto "Luca" e "Luca" ha estratto "Marta"
+- **WHEN** "Marta" estrae
+- **THEN** il suo destinatario non è "Anna", perché "Paolo" e "Sara" potrebbero solo estrarsi a vicenda (RB8)
+
+#### Scenario: Scambio inevitabile con due partecipanti
+- **GIVEN** le estrazioni sono aperte, solo "Anna" e "Luca" sono iscritti e "Anna" ha estratto "Luca"
+- **WHEN** "Luca" estrae
+- **THEN** il suo destinatario è "Anna" (RB4 prevale su RB8)
 
 ### Requirement: Nessun destinatario disponibile
 Se non esiste alcun destinatario ammesso per il partecipante che estrae, l'estrazione SHALL essere rifiutata con un errore e nulla cambia.
@@ -70,17 +89,17 @@ Se non esiste alcun destinatario ammesso per il partecipante che estrae, l'estra
 - **THEN** l'estrazione è rifiutata con un errore (RB1, RB4)
 
 ### Requirement: Scelta del destinatario sostituibile
-La scelta del destinatario SHALL essere effettuata da una strategia sostituibile, che sceglie soltanto tra i candidati già ammessi dalle regole RB1–RB4.
+La scelta del destinatario SHALL essere effettuata da una strategia sostituibile, che sceglie soltanto tra i candidati già ammessi dalle regole RB1–RB4 e RB8.
 
 #### Scenario: Strategia personalizzata
 - **GIVEN** una strategia diversa da quella casuale, che sceglie sempre l'ultimo candidato ammesso
 - **WHEN** i partecipanti estraggono
-- **THEN** il gioco usa la scelta di quella strategia, sempre tra i candidati ammessi da RB1–RB4
+- **THEN** il gioco usa la scelta di quella strategia, sempre tra i candidati ammessi da RB1–RB4 e RB8
 
 #### Scenario: Strategia casuale
 - **GIVEN** la strategia casuale
 - **WHEN** ogni partecipante estrae in molte partite diverse
-- **THEN** ogni partita termina con un'assegnazione completa e valida (RB1–RB4)
+- **THEN** ogni partita termina con un'assegnazione completa e valida (RB1–RB4, RB8)
 
 ### Requirement: Consultazione delle estrazioni
 Il gioco SHALL permettere di conoscere il destinatario di un partecipante, oppure l'assenza di destinatario se non ha estratto (UC3), e l'elenco completo delle estrazioni avvenute (UC7).

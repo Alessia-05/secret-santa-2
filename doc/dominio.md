@@ -4,7 +4,7 @@
 
 ## 1. Modello di dominio
 
-Il dominio è Python puro (nessun framework). Il concetto centrale è `Game`, l'**aggregate root**: l'unico oggetto attraverso cui si modificano partecipanti ed estrazioni. Tutte le regole di business (RB1–RB7, RF1) vivono qui, così nessun'altra parte del codice può violarle.
+Il dominio è Python puro (nessun framework). Il concetto centrale è `Game`, l'**aggregate root**: l'unico oggetto attraverso cui si modificano partecipanti ed estrazioni. Tutte le regole di business (RB1–RB8, RF1) vivono qui, così nessun'altra parte del codice può violarle.
 
 ```mermaid
 classDiagram
@@ -13,10 +13,10 @@ classDiagram
         +bool draw_open
         +register(name) Participant
         +draw(giver_id) Participant
+        +removal_risks(participant_id) list
         +remove(participant_id)
         +set_registration_open(open)
         +set_draw_open(open)
-        +is_started() bool
     }
     class Participant {
         +str id
@@ -98,7 +98,6 @@ Qui `receiver_id` è vuoto finché il partecipante non ha estratto.
 | chi estrae (fa il regalo) | `giver` |
 | chi viene estratto (riceve il regalo) | `receiver` |
 | iscrizioni aperte / estrazioni aperte | `registration_open` / `draw_open` |
-| gioco iniziato | `Game.is_started()`: esiste almeno un `Assignment` oppure `draw_open` è vero |
 
 ### Invarianti
 
@@ -115,7 +114,7 @@ Devono essere vere **dopo ogni operazione** su `Game` e sono la base dei test.
 ### Errori di dominio
 
 Eccezioni specifiche, lanciate dal dominio e tradotte in codici HTTP dal layer `api`:
-`RegistrationClosedError`, `DrawClosedError`, `DuplicateNameError`, `ParticipantNotFoundError`, `AlreadyDrewError`, `NoRecipientAvailableError`, `RemovalBlockedError`.
+`RegistrationClosedError`, `DrawClosedError`, `DuplicateNameError`, `ParticipantNotFoundError`, `AlreadyDrewError`, `NoRecipientAvailableError`.
 
 ## 2. L'estrazione
 
@@ -125,15 +124,22 @@ Eccezioni specifiche, lanciate dal dominio e tradotte in codici HTTP dal layer `
 
 **La regola dell'ultimo.** Un'estrazione è ammessa solo se, dopo, **non resta un solo partecipante che deve ancora estrarre ed è anche l'unico che può ancora essere estratto**: dovrebbe estrarre sé stesso. Se non si verifica questa situazione, il gioco può sempre essere completato.
 
+**Evitare lo scambio reciproco (RB8).** Se A ha estratto B, B non dovrebbe estrarre A. Escludere solo quel candidato non basta: bisogna anche non creare situazioni in cui lo scambio diventa **obbligato**. Sono due:
+- restano **due** partecipanti che devono ancora estrarre e sono anche gli unici estraibili: possono solo estrarsi a vicenda;
+- resta **un solo** partecipante X che deve estrarre, l'unico estraibile è Y, e Y ha già estratto X.
+
+Se non si verifica nessuna delle due, il gioco può sempre essere completato senza scambi. Quindi, con tutti gli iscritti presenti dall'inizio e almeno 3 partecipanti, non si avranno mai scambi reciproci. Uno scambio può restare inevitabile solo con 2 partecipanti, oppure dopo una rimozione o un'iscrizione tardiva: in quei casi RB4 prevale e lo scambio è ammesso.
+
 **Algoritmo** per un partecipante `giver`:
 1. Verifica le precondizioni: estrazioni aperte, `giver` presente nel gioco, `giver` non ha già estratto.
 2. Candidati: i partecipanti non ancora estratti da nessuno, diversi da `giver`, che rispettano la regola dell'ultimo.
-3. Se non ci sono candidati: `NoRecipientAvailableError`. Altrimenti ne sceglie uno a caso.
-4. Registra l'`Assignment`.
+3. Tra i candidati, se ce n'è almeno uno, tieni solo quelli **senza scambio**: che non hanno già estratto `giver` e che non lasciano uno scambio obbligato. Se non ce ne sono, restano tutti i candidati del passo 2.
+4. Se non ci sono candidati: `NoRecipientAvailableError`. Altrimenti ne sceglie uno a caso.
+5. Registra l'`Assignment`.
 
-**Strategia di scelta (pattern Strategy).** Il passo 3, "scegli un candidato", è una politica sostituibile: nel dominio si definisce un'interfaccia `RecipientChooser` con un solo metodo, che riceve i candidati già validi e ne restituisce uno. Per ora esiste una sola implementazione, `RandomRecipientChooser` (accetta un generatore di numeri casuali con seme fisso, per rendere ripetibili i test); altre si potranno aggiungere in futuro senza modificare `Game`. `Game` riceve la strategia alla creazione.
+**Strategia di scelta (pattern Strategy).** Il passo 4, "scegli un candidato", è una politica sostituibile: nel dominio si definisce un'interfaccia `RecipientChooser` con un solo metodo, che riceve i candidati già validi e ne restituisce uno. Per ora esiste una sola implementazione, `RandomRecipientChooser` (accetta un generatore di numeri casuali con seme fisso, per rendere ripetibili i test); altre si potranno aggiungere in futuro senza modificare `Game`. `Game` riceve la strategia alla creazione.
 
-Il confine è importante: **le regole restano in `Game`** (precondizioni, regola dell'ultimo, calcolo dei candidati). La strategia sceglie solo *tra candidati già validi*, quindi qualunque implementazione rispetta le invarianti. Il pattern serve perché l'algoritmo di scelta può cambiare in futuro; qui lo si introduce anche a scopo didattico, più che per una necessità immediata.
+Il confine è importante: **le regole restano in `Game`** (precondizioni, regola dell'ultimo, scambio reciproco, calcolo dei candidati). La strategia sceglie solo *tra candidati già validi*, quindi qualunque implementazione rispetta le invarianti. Il pattern serve perché l'algoritmo di scelta può cambiare in futuro; qui lo si introduce anche a scopo didattico, più che per una necessità immediata.
 
 ### Esempio con 3 partecipanti (A, B, C)
 
@@ -143,19 +149,30 @@ Il confine è importante: **le regole restano in `Game`** (precondizioni, regola
 | 2 | B (dopo A→B) | solo C | con B→A resterebbe C, che può estrarre solo sé stesso: A è scartato |
 | 3 | C (dopo A→B, B→C) | A | è l'unico libero |
 
+### Esempio con 5 partecipanti (A, B, C, D, E)
+
+Dopo A→B e B→C tocca a C. I candidati del passo 2 sono A, D ed E. Ma se C estrae A il "giro" A→B→C→A si chiude e restano D ed E, che possono solo estrarsi a vicenda: A è scartato al passo 3, e C estrae D o E.
+
 ### Casi limite documentati
 
 - Un solo partecipante con estrazioni aperte: `NoRecipientAvailableError`.
+- Due soli partecipanti: lo scambio reciproco è inevitabile ed è ammesso (RB4 prevale su RB8).
 - Se si iscrive un nuovo partecipante a estrazioni aperte può crearsi proprio la situazione dell'ultimo (es. A→B, B→A, poi si iscrive C): C non può estrarre finché non si iscrive qualcun altro. È il punto aperto Q3 dei requisiti: bloccare le iscrizioni a gioco iniziato, o accettare l'attesa?
 
 ## 3. Rimozione di un partecipante (RF1)
 
-`Game.remove(x)`:
-1. Calcola lo stato risultante: toglie `x`; elimina gli `Assignment` con `x` come `giver` o come `receiver` (chi aveva estratto `x` deve estrarre di nuovo; chi era stato estratto da `x` torna disponibile).
-2. Se `is_started()`, verifica che dopo la rimozione il gioco possa essere completato, cioè che non si verifichi la situazione dell'ultimo (§2); altrimenti lancia `RemovalBlockedError` **senza modificare nulla**.
-3. Applica la modifica.
+La rimozione è **sempre consentita**; se compromette il gioco, l'admin ne è avvisato prima (RF1 punto 4). Per questo le operazioni sono due, separate:
 
-Poiché si calcola prima e si applica dopo, l'operazione è atomica. Il caso "resta un solo partecipante" di RF1 è proprio la situazione dell'ultimo; se non resta nessuno il gioco è semplicemente vuoto e la rimozione è consentita.
+`Game.removal_risks(x)`: **non modifica nulla**. Calcola lo stato che risulterebbe dalla rimozione e restituisce l'elenco dei rischi (vuoto se non ce ne sono):
+- `DRAWN_BY_OTHER`: `x` era già stato estratto, quindi chi l'aveva estratto dovrà estrarre di nuovo;
+- `BELOW_MINIMUM`: restano meno di 3 partecipanti (`MIN_PARTICIPANTS`);
+- `NOT_COMPLETABLE`: si crea la situazione dell'ultimo (§2).
+
+`Game.remove(x)`: toglie `x` ed elimina gli `Assignment` con `x` come `giver` o come `receiver` (chi aveva estratto `x` deve estrarre di nuovo; chi era stato estratto da `x` torna disponibile). Fallisce solo se `x` non esiste.
+
+Entrambe usano lo stesso metodo privato che calcola lo stato risultante, così avviso e rimozione non possono divergere. Il dominio non sa nulla di "conferme": è il frontend a mostrare i rischi e a chiedere conferma all'admin prima di chiamare la rimozione.
+
+Se la rimozione crea la situazione dell'ultimo, il partecipante bloccato riceve `NoRecipientAvailableError` quando prova a estrarre; si sblocca quando si iscrive qualcun altro (con le iscrizioni aperte). La proposta di lista d'attesa (`proposta-lista-attesa.md`) risolverebbe il caso in modo automatico.
 
 ## 4. Architettura tecnica
 
@@ -202,9 +219,10 @@ Il service dipende dall'interfaccia, non dall'implementazione. Passare da memori
 | `GET /admin/game` | UC7 partecipanti ed estrazioni | admin |
 | `PUT /admin/registration` | UC4 `{"open": bool}` | admin |
 | `PUT /admin/draw` | UC5 `{"open": bool}` | admin |
-| `DELETE /admin/participants/{id}` | UC6 rimozione | admin |
+| `GET /admin/participants/{id}/removal-risks` | UC6 rischi della rimozione, da mostrare prima della conferma | admin |
+| `DELETE /admin/participants/{id}` | UC6 rimozione (sempre eseguita) | admin |
 
-Traduzione degli errori di dominio: non trovato → `404`; operazione non consentita dallo stato del gioco (iscrizioni/estrazioni chiuse, già estratto, nessun destinatario, rimozione bloccata, nome duplicato) → `409`; non autenticato → `401`.
+Traduzione degli errori di dominio: non trovato → `404`; operazione non consentita dallo stato del gioco (iscrizioni/estrazioni chiuse, già estratto, nessun destinatario, nome duplicato) → `409`; non autenticato → `401`.
 
 ### Identificazione (cookie)
 
@@ -220,7 +238,7 @@ React minimale, tre schermate: iscrizione (con codice e pulsante "Copia negli ap
 
 | Livello | Cosa si verifica | Strumenti |
 |---|---|---|
-| Dominio | Invarianti I1–I5 dopo ogni operazione; estrazione con n = 0, 1, 2, 3; RF1 (rimozione di chi ha estratto, di chi è stato estratto, di entrambi, blocco) | `pytest`, generatore casuale con seme fisso |
+| Dominio | Invarianti I1–I5 dopo ogni operazione; estrazione con n = 0, 1, 2, 3; nessuno scambio reciproco con n ≥ 3 (RB8); RF1 (rimozione di chi ha estratto, di chi è stato estratto, di entrambi; rischi segnalati per ciascun caso) | `pytest`, generatore casuale con seme fisso |
 | Service | Casi d'uso con repository in memoria; atomicità sotto concorrenza | `pytest`, thread |
 | API | Codici di risposta, cookie, autorizzazioni | `pytest` + `TestClient` di FastAPI |
 
@@ -236,3 +254,4 @@ Test di proprietà utile in aula: con molti seed casuali, simulare partite compl
 | Estrazione | Candidato scelto da una strategia sostituibile (`RecipientChooser`) tra quelli che rispettano la regola dell'ultimo (§2) |
 | Concorrenza | Lock nel service |
 | Q2, Q3 (requisiti §8) | Ancora aperte: l'impatto sul dominio è descritto in §2 e §3 |
+| Q5 (requisiti §8) | Rimozione sempre consentita, con avviso: `removal_risks` separato da `remove` (§3) |

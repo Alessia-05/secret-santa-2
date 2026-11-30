@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Descrive la rimozione di un partecipante da parte dell'admin, l'annullamento delle estrazioni che lo coinvolgono e i casi in cui la rimozione è bloccata.
+Descrive la rimozione di un partecipante da parte dell'admin, l'annullamento delle estrazioni che lo coinvolgono e l'avviso dei rischi quando la rimozione compromette il gioco.
 
 ## ADDED Requirements
 
@@ -39,27 +39,54 @@ Rimuovendo un partecipante X, il gioco SHALL annullare l'estrazione fatta da X, 
 #### Scenario: Nuova estrazione dopo l'annullamento
 - **GIVEN** le estrazioni sono aperte e, dopo la rimozione di "Anna" nel caso precedente, "Marta" è senza destinatario
 - **WHEN** "Marta" estrae
-- **THEN** ottiene un destinatario valido tra gli iscritti rimasti, nel rispetto di RB1–RB4 (RF1)
+- **THEN** il suo destinatario è "Luca", l'unico disponibile: lo scambio reciproco con "Luca" è inevitabile e quindi ammesso (RF1, RB4, RB8)
 
-### Requirement: Rimozione atomica e bloccata se il gioco non sarebbe completabile
-Se il gioco è già iniziato, cioè esiste almeno un'estrazione oppure le estrazioni sono aperte, il gioco SHALL rifiutare la rimozione con un errore quando, dopo la rimozione e l'annullamento delle estrazioni coinvolte, resterebbe un solo partecipante che deve ancora estrarre ed è anche l'unico che può ancora essere estratto; in tal caso lo stato del gioco SHALL rimanere invariato (RF1).
+### Requirement: Rimozione sempre consentita
+Il gioco SHALL eseguire la rimozione di un partecipante iscritto anche quando compromette il gioco, annullando insieme le estrazioni che lo coinvolgono (RF1, Q5).
 
-#### Scenario: Rimozione bloccata
-- **GIVEN** "Anna" ha estratto "Luca" e "Luca" ha estratto "Anna"
+#### Scenario: Rimozione che rende il gioco non completabile
+- **GIVEN** le estrazioni sono aperte, solo "Anna" e "Luca" sono iscritti, "Anna" ha estratto "Luca" e "Luca" ha estratto "Anna"
 - **WHEN** si rimuove "Anna"
-- **THEN** la rimozione è rifiutata con un errore, "Anna" e "Luca" restano iscritti e le due estrazioni restano valide (RF1)
+- **THEN** "Anna" è rimossa, le due estrazioni sono annullate e "Luca" resta l'unico iscritto, senza destinatario (RF1)
 
-#### Scenario: Rimozione bloccata a estrazioni aperte senza estrazioni
-- **GIVEN** le estrazioni sono aperte, "Anna" e "Luca" sono iscritti e nessuno ha estratto
-- **WHEN** si rimuove "Luca"
-- **THEN** la rimozione è rifiutata con un errore e "Luca" resta iscritto (RF1)
+#### Scenario: Partecipante bloccato dopo la rimozione
+- **GIVEN** dopo la rimozione del caso precedente "Luca" è l'unico iscritto
+- **WHEN** "Luca" tenta di estrarre
+- **THEN** l'estrazione è rifiutata con un errore, perché non c'è alcun destinatario disponibile (RB1, RB4)
 
-#### Scenario: Rimozione consentita prima dell'inizio del gioco
-- **GIVEN** le estrazioni sono chiuse, nessuno ha estratto e "Anna" e "Luca" sono iscritti
-- **WHEN** si rimuove "Luca"
-- **THEN** "Luca" è rimosso e "Anna" resta l'unica iscritta (RF1)
+#### Scenario: Sblocco con una nuova iscrizione
+- **GIVEN** "Luca" è bloccato come nel caso precedente e le iscrizioni sono aperte
+- **WHEN** si iscrive "Paolo" e "Luca" estrae
+- **THEN** il destinatario di "Luca" è "Paolo" (RB4, RB8)
 
-#### Scenario: Rimozione consentita quando il gioco resta completabile
-- **GIVEN** "Anna" ha estratto "Luca", "Luca" ha estratto "Marta" e "Marta" ha estratto "Anna"
-- **WHEN** si rimuove "Marta"
-- **THEN** la rimozione riesce, le estrazioni di "Marta" sono annullate e "Luca" può estrarre di nuovo (RF1)
+### Requirement: Avviso dei rischi della rimozione
+Il gioco SHALL permettere di conoscere i rischi della rimozione di un partecipante senza modificare nulla, così che l'admin possa decidere se confermarla. I rischi sono: il partecipante era già stato estratto da un altro, che dovrà estrarre di nuovo; dopo la rimozione restano meno di 3 partecipanti; dopo la rimozione resta un solo partecipante che deve ancora estrarre ed è anche l'unico estraibile (RF1).
+
+#### Scenario: Nessun rischio
+- **GIVEN** "Anna", "Luca", "Marta" e "Paolo" sono iscritti e nessuno ha estratto
+- **WHEN** si chiedono i rischi della rimozione di "Paolo"
+- **THEN** non risulta alcun rischio (RF1)
+
+#### Scenario: Partecipante già estratto
+- **GIVEN** "Anna", "Luca", "Marta" e "Paolo" sono iscritti e "Anna" ha estratto "Luca"
+- **WHEN** si chiedono i rischi della rimozione di "Luca"
+- **THEN** risulta solo il rischio "già estratto" (RF1)
+
+#### Scenario: Sotto la soglia minima
+- **GIVEN** "Anna", "Luca" e "Marta" sono iscritti e nessuno ha estratto
+- **WHEN** si chiedono i rischi della rimozione di "Marta"
+- **THEN** risulta solo il rischio "sotto la soglia minima" (RF1, RB8)
+
+#### Scenario: Gioco non completabile
+- **GIVEN** solo "Anna" e "Luca" sono iscritti, "Anna" ha estratto "Luca" e "Luca" ha estratto "Anna"
+- **WHEN** si chiedono i rischi della rimozione di "Anna"
+- **THEN** risultano i rischi "già estratto", "sotto la soglia minima" e "gioco non completabile" (RF1)
+
+#### Scenario: La richiesta dei rischi non modifica il gioco
+- **GIVEN** "Anna" ha estratto "Luca" e "Luca" ha estratto "Anna"
+- **WHEN** si chiedono i rischi della rimozione di "Anna"
+- **THEN** "Anna" e "Luca" restano iscritti e le due estrazioni restano valide (RF1)
+
+#### Scenario: Rischi di un partecipante sconosciuto
+- **WHEN** si chiedono i rischi della rimozione di una persona non iscritta
+- **THEN** la richiesta è rifiutata con un errore (UC6)
